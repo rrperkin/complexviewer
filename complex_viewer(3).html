@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complex Quadratic Viewer</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f0f0;
+    }
+    
+    #container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    
+    #controls {
+      background: white;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    h1 {
+      font-size: 24px;
+      margin-bottom: 20px;
+      color: #333;
+    }
+    
+    .control-group {
+      margin-bottom: 15px;
+    }
+    
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: 5px;
+      color: #555;
+    }
+    
+    input[type="range"] {
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    
+    .slider-container {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    
+    .button-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    
+    .buttons {
+      display: flex;
+      gap: 10px;
+    }
+    
+    button {
+      padding: 8px 16px;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    button:hover {
+      background: #2563eb;
+    }
+    
+    .checkboxes {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+    }
+    
+    .info {
+      font-size: 14px;
+      color: #666;
+      margin-top: 15px;
+    }
+    
+    .roots-info {
+      font-weight: 600;
+      color: #333;
+    }
+    
+    #canvas-container {
+      flex: 1;
+      position: relative;
+    }
+    
+    #orientation-indicator {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 100px;
+      height: 100px;
+      border: 2px solid #ccc;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 4px;
+    }
+    
+    .section-title {
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div id="controls">
+      <h1>Complex Quadratic Viewer: f(z) = az² + bz + c</h1>
+      
+      <div class="slider-container">
+        <div class="control-group">
+          <label>a = <span id="a-value">1.0</span></label>
+          <input type="range" id="a-slider" min="-3" max="3" step="0.1" value="1">
+        </div>
+        <div class="control-group">
+          <label>b = <span id="b-value">0.0</span></label>
+          <input type="range" id="b-slider" min="-10" max="10" step="0.5" value="0">
+        </div>
+        <div class="control-group">
+          <label>c = <span id="c-value">-4.0</span></label>
+          <input type="range" id="c-slider" min="-10" max="10" step="0.5" value="-4">
+        </div>
+      </div>
+      
+      <div class="button-group">
+        <div>
+          <div class="section-title">View Orientation</div>
+          <div class="buttons">
+            <button onclick="setView('isometric')">Isometric</button>
+            <button onclick="setView('top')">Top</button>
+            <button onclick="setView('side')">Side</button>
+            <button onclick="setView('front')">Front</button>
+          </div>
+        </div>
+        
+        <div>
+          <div class="section-title">Visibility</div>
+          <div class="checkboxes">
+            <label class="checkbox-label">
+              <input type="checkbox" id="show-real-curve" checked>
+              <span>Real curve</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="show-imag-curve">
+              <span>Imag curve</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="show-real-surface">
+              <span>Real surface</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="show-imag-surface">
+              <span>Imag surface</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="show-saddle-surface">
+              <span>Saddle surface</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="show-saddle-contours">
+              <span>Saddle contours</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      
+      <div style="margin-bottom: 15px;">
+        <div class="section-title">Projection</div>
+        <label class="checkbox-label">
+          <input type="checkbox" id="orthographic-toggle" checked>
+          <span>Orthographic projection</span>
+        </label>
+      </div>
+      
+      <div style="margin-bottom: 15px;">
+        <div class="section-title">Grids</div>
+        <div class="checkboxes">
+          <label class="checkbox-label">
+            <input type="checkbox" id="show-horizontal-grid">
+            <span>Horizontal grid</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="show-vertical-grid-xy" checked>
+            <span>Vertical grid XY</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="show-vertical-grid-yz">
+            <span>Vertical grid YZ</span>
+          </label>
+        </div>
+      </div>
+      
+      <div class="info">
+        <div class="roots-info" id="roots-info">Real roots: 2.00, -2.00</div>
+        <div style="margin-top: 5px;">
+          <span style="color: #ff0000;">●</span> Real axis slice (red) | 
+          <span style="color: #0000ff;">●</span> Imaginary axis slice (blue)
+        </div>
+        <div style="margin-top: 10px; font-size: 12px; color: #888;">
+          Drag to rotate | Mousewheel to zoom
+        </div>
+      </div>
+    </div>
+    
+    <div id="canvas-container">
+      <canvas id="orientation-indicator"></canvas>
+    </div>
+  </div>
+
+  <script>
+    // Global variables
+    let scene, camera, renderer;
+    let perspectiveCamera, orthographicCamera;
+    let orientScene, orientCamera, orientRenderer;
+    let gridHelper, verticalGridXY, verticalGridYZ;
+    let targetRotation = { x: 0, y: 0 };
+    let currentRotation = { x: 0, y: 0 };
+    let cameraDistance = 12;
+    let isDragging = false;
+    let previousMouse = { x: 0, y: 0 };
+    let useOrthographic = true;
+    
+    // Coefficients
+    let a = 1, b = 0, c = -4;
+    
+    // Visibility flags
+    let showRealCurve = true;
+    let showImagCurve = false;
+    let showRealSurface = false;
+    let showImagSurface = false;
+    let showSaddleSurface = false;
+    let showSaddleContours = false;
+    let showHorizontalGrid = false;
+    let showVerticalGridXY = true;
+    let showVerticalGridYZ = false;
+
+    // Initialize Three.js
+    function init() {
+      const container = document.getElementById('canvas-container');
+      
+      // Scene
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf0f0f0);
+      
+      // Perspective Camera
+      perspectiveCamera = new THREE.PerspectiveCamera(
+        75,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        1000
+      );
+      perspectiveCamera.position.set(8, 8, 8);
+      perspectiveCamera.lookAt(0, 0, 0);
+      
+      // Orthographic Camera
+      const aspect = container.clientWidth / container.clientHeight;
+      const frustumSize = 10;
+      orthographicCamera = new THREE.OrthographicCamera(
+        frustumSize * aspect / -2,
+        frustumSize * aspect / 2,
+        frustumSize / 2,
+        frustumSize / -2,
+        0.1,
+        1000
+      );
+      orthographicCamera.position.set(8, 8, 8);
+      orthographicCamera.lookAt(0, 0, 0);
+      
+      // Set initial camera
+      camera = perspectiveCamera;
+      
+      // Renderer
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      container.appendChild(renderer.domElement);
+      
+      // Lights
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+      scene.add(ambientLight);
+      
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 0.4);
+      directionalLight.position.set(10, 10, 10);
+      scene.add(directionalLight);
+      
+      // Grid
+      gridHelper = new THREE.GridHelper(20, 20, 0x888888, 0xcccccc);
+      gridHelper.visible = showHorizontalGrid;
+      scene.add(gridHelper);
+      
+      // Add vertical grid in XY plane (at z=0)
+      verticalGridXY = new THREE.GridHelper(20, 20, 0x888888, 0xcccccc);
+      verticalGridXY.rotation.x = Math.PI / 2; // Rotate to be vertical
+      verticalGridXY.visible = showVerticalGridXY;
+      scene.add(verticalGridXY);
+      
+      // Add vertical grid in YZ plane (at x=0)
+      verticalGridYZ = new THREE.GridHelper(20, 20, 0x888888, 0xcccccc);
+      verticalGridYZ.rotation.z = Math.PI / 2; // Rotate to be vertical
+      verticalGridYZ.visible = showVerticalGridYZ;
+      scene.add(verticalGridYZ);
+      
+      // Plain axes (white/gray lines instead of colored)
+      const axesMaterial = new THREE.LineBasicMaterial({ color: 0x666666 });
+      
+      // X axis
+      const xAxisGeom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-6, 0, 0),
+        new THREE.Vector3(6, 0, 0)
+      ]);
+      const xAxis = new THREE.Line(xAxisGeom, axesMaterial);
+      scene.add(xAxis);
+      
+      // Y axis
+      const yAxisGeom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, -6, 0),
+        new THREE.Vector3(0, 6, 0)
+      ]);
+      const yAxis = new THREE.Line(yAxisGeom, axesMaterial);
+      scene.add(yAxis);
+      
+      // Z axis
+      const zAxisGeom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, -6),
+        new THREE.Vector3(0, 0, 6)
+      ]);
+      const zAxis = new THREE.Line(zAxisGeom, axesMaterial);
+      scene.add(zAxis);
+      
+      // Orientation indicator setup
+      const orientCanvas = document.getElementById('orientation-indicator');
+      orientScene = new THREE.Scene();
+      orientScene.background = new THREE.Color(0xffffff);
+      
+      orientCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 10);
+      orientCamera.position.set(2, 2, 2);
+      orientCamera.lookAt(0, 0, 0);
+      
+      orientRenderer = new THREE.WebGLRenderer({ canvas: orientCanvas, antialias: true });
+      orientRenderer.setSize(100, 100);
+      
+      // Add colored axes to orientation indicator
+      const arrowLength = 1;
+      const arrowHeadLength = 0.2;
+      const arrowHeadWidth = 0.1;
+      
+      // X axis - Red
+      const xArrow = new THREE.ArrowHelper(
+        new THREE.Vector3(1, 0, 0),
+        new THREE.Vector3(0, 0, 0),
+        arrowLength,
+        0xff0000,
+        arrowHeadLength,
+        arrowHeadWidth
+      );
+      orientScene.add(xArrow);
+      
+      // Y axis - Green
+      const yArrow = new THREE.ArrowHelper(
+        new THREE.Vector3(0, 1, 0),
+        new THREE.Vector3(0, 0, 0),
+        arrowLength,
+        0x00ff00,
+        arrowHeadLength,
+        arrowHeadWidth
+      );
+      orientScene.add(yArrow);
+      
+      // Z axis - Blue
+      const zArrow = new THREE.ArrowHelper(
+        new THREE.Vector3(0, 0, 1),
+        new THREE.Vector3(0, 0, 0),
+        arrowLength,
+        0x0000ff,
+        arrowHeadLength,
+        arrowHeadWidth
+      );
+      orientScene.add(zArrow);
+      
+      // Add labels
+      const loader = new THREE.FontLoader();
+      // We'll skip text labels for simplicity since FontLoader requires font files
+      
+      const orientLight = new THREE.AmbientLight(0xffffff, 1);
+      orientScene.add(orientLight);
+      
+      // Mouse events
+      renderer.domElement.addEventListener('mousedown', onMouseDown);
+      renderer.domElement.addEventListener('mousemove', onMouseMove);
+      renderer.domElement.addEventListener('mouseup', onMouseUp);
+      renderer.domElement.addEventListener('wheel', onWheel);
+      
+      // Window resize
+      window.addEventListener('resize', onResize);
+      
+      // Initial plot
+      updatePlot();
+      
+      // Start animation
+      animate();
+    }
+    
+    function onMouseDown(e) {
+      isDragging = true;
+      previousMouse = { x: e.clientX, y: e.clientY };
+    }
+    
+    function onMouseMove(e) {
+      if (!isDragging) return;
+      
+      const deltaX = e.clientX - previousMouse.x;
+      const deltaY = e.clientY - previousMouse.y;
+      
+      targetRotation.y += deltaX * 0.01;
+      targetRotation.x += deltaY * 0.01;
+      
+      previousMouse = { x: e.clientX, y: e.clientY };
+    }
+    
+    function onMouseUp() {
+      isDragging = false;
+    }
+    
+    function onWheel(e) {
+      e.preventDefault();
+      
+      // Adjust camera distance based on wheel delta
+      const zoomSpeed = 0.1;
+      cameraDistance += e.deltaY * zoomSpeed * 0.01;
+      
+      // Clamp distance to reasonable range
+      cameraDistance = Math.max(3, Math.min(30, cameraDistance));
+      
+      // Also update orthographic camera zoom (inverse relationship)
+      orthographicCamera.zoom = 12 / cameraDistance;
+      orthographicCamera.updateProjectionMatrix();
+    }
+    
+    function onResize() {
+      const container = document.getElementById('canvas-container');
+      const aspect = container.clientWidth / container.clientHeight;
+      
+      perspectiveCamera.aspect = aspect;
+      perspectiveCamera.updateProjectionMatrix();
+      
+      const frustumSize = 10;
+      orthographicCamera.left = frustumSize * aspect / -2;
+      orthographicCamera.right = frustumSize * aspect / 2;
+      orthographicCamera.top = frustumSize / 2;
+      orthographicCamera.bottom = frustumSize / -2;
+      orthographicCamera.updateProjectionMatrix();
+      
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+    
+    function animate() {
+      requestAnimationFrame(animate);
+      
+      // Smooth rotation
+      currentRotation.x += (targetRotation.x - currentRotation.x) * 0.1;
+      currentRotation.y += (targetRotation.y - currentRotation.y) * 0.1;
+      
+      // Update both camera positions with zoom
+      const x = cameraDistance * Math.sin(currentRotation.y) * Math.cos(currentRotation.x);
+      const y = cameraDistance * Math.sin(currentRotation.x);
+      const z = cameraDistance * Math.cos(currentRotation.y) * Math.cos(currentRotation.x);
+      
+      perspectiveCamera.position.set(x, y, z);
+      perspectiveCamera.lookAt(0, 0, 0);
+      
+      orthographicCamera.position.set(x, y, z);
+      orthographicCamera.lookAt(0, 0, 0);
+      
+      // Set active camera
+      camera = useOrthographic ? orthographicCamera : perspectiveCamera;
+      
+      // Update orientation indicator camera to match main camera
+      orientCamera.position.x = 2 * Math.sin(currentRotation.y) * Math.cos(currentRotation.x);
+      orientCamera.position.y = 2 * Math.sin(currentRotation.x);
+      orientCamera.position.z = 2 * Math.cos(currentRotation.y) * Math.cos(currentRotation.x);
+      orientCamera.lookAt(0, 0, 0);
+      
+      renderer.render(scene, camera);
+      orientRenderer.render(orientScene, orientCamera);
+    }
+    
+    function updatePlot() {
+      // Remove old plot objects
+      const toRemove = [];
+      scene.children.forEach(obj => {
+        if (obj.userData.isPlot) {
+          toRemove.push(obj);
+        }
+      });
+      toRemove.forEach(obj => scene.remove(obj));
+      
+      // Real axis curve
+      if (showRealCurve) {
+        const realPoints = [];
+        for (let x = -10; x <= 10; x += 0.1) {
+          const y = a * x * x + b * x + c;
+          realPoints.push(new THREE.Vector3(x, y, 0));
+        }
+        const realGeom = new THREE.BufferGeometry().setFromPoints(realPoints);
+        const realMat = new THREE.LineBasicMaterial({ color: 0xff0000 });
+        const realLine = new THREE.Line(realGeom, realMat);
+        realLine.userData.isPlot = true;
+        scene.add(realLine);
+      }
+      
+      // Real surface
+      if (showRealSurface) {
+        const vertices = [];
+        const indices = [];
+        const steps = 50;
+        const xMin = -10, xMax = 10;
+        const zMin = -10, zMax = 10;
+        
+        for (let i = 0; i <= steps; i++) {
+          const x = xMin + ((xMax - xMin) * i / steps);
+          const y = a * x * x + b * x + c;
+          for (let j = 0; j <= steps; j++) {
+            const z = zMin + ((zMax - zMin) * j / steps);
+            vertices.push(x, y, z);
+          }
+        }
+        
+        for (let i = 0; i < steps; i++) {
+          for (let j = 0; j < steps; j++) {
+            const idx = i * (steps + 1) + j;
+            indices.push(idx, idx + 1, idx + steps + 1);
+            indices.push(idx + 1, idx + steps + 2, idx + steps + 1);
+          }
+        }
+        
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+        geom.setIndex(indices);
+        geom.computeVertexNormals();
+        
+        const mat = new THREE.MeshPhongMaterial({
+          color: 0xff6666,
+          transparent: true,
+          opacity: 0.3,
+          side: THREE.DoubleSide
+        });
+        
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.userData.isPlot = true;
+        scene.add(mesh);
+      }
+      
+      // Imaginary axis curve
+      if (showImagCurve) {
+        const imagPoints = [];
+        const xOffset = b !== 0 ? -b / (2 * a) : 0; // Position at real curve's vertex x-coordinate
+        for (let y = -10; y <= 10; y += 0.1) {
+          const z = -a * y * y + c - (b * b) / (4 * a); // Height at the saddle point
+          imagPoints.push(new THREE.Vector3(xOffset, z, y));
+        }
+        const imagGeom = new THREE.BufferGeometry().setFromPoints(imagPoints);
+        const imagMat = new THREE.LineBasicMaterial({ color: 0x0000ff });
+        const imagLine = new THREE.Line(imagGeom, imagMat);
+        imagLine.userData.isPlot = true;
+        scene.add(imagLine);
+      }
+      
+      // Imaginary surface
+      if (showImagSurface) {
+        const vertices = [];
+        const indices = [];
+        const steps = 50;
+        const xMin = -10, xMax = 10;
+        const zMin = -10, zMax = 10;
+        const xOffset = b !== 0 ? -b / (2 * a) : 0; // Center at real curve's vertex
+        
+        for (let i = 0; i <= steps; i++) {
+          const y = zMin + ((zMax - zMin) * i / steps);
+          const height = -a * y * y + c - (b * b) / (4 * a); // Height at saddle point
+          for (let j = 0; j <= steps; j++) {
+            const x = xMin + ((xMax - xMin) * j / steps);
+            vertices.push(x, height, y);
+          }
+        }
+        
+        for (let i = 0; i < steps; i++) {
+          for (let j = 0; j < steps; j++) {
+            const idx = i * (steps + 1) + j;
+            indices.push(idx, idx + 1, idx + steps + 1);
+            indices.push(idx + 1, idx + steps + 2, idx + steps + 1);
+          }
+        }
+        
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+        geom.setIndex(indices);
+        geom.computeVertexNormals();
+        
+        const mat = new THREE.MeshPhongMaterial({
+          color: 0x6666ff,
+          transparent: true,
+          opacity: 0.3,
+          side: THREE.DoubleSide
+        });
+        
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.userData.isPlot = true;
+        scene.add(mesh);
+      }
+      
+      // Saddle surface - plots Re(f(z)) = Re(f(x+iy)) = ax² - ay² + bx + c
+      if (showSaddleSurface) {
+        const vertices = [];
+        const indices = [];
+        const steps = 50;
+        const xMin = -10, xMax = 10;
+        const yMin = -10, yMax = 10;
+        
+        for (let i = 0; i <= steps; i++) {
+          const x = xMin + ((xMax - xMin) * i / steps);
+          for (let j = 0; j <= steps; j++) {
+            const y = yMin + ((yMax - yMin) * j / steps);
+            // Re(f(x+iy)) = ax² - ay² + bx + c
+            const height = a * x * x - a * y * y + b * x + c;
+            vertices.push(x, height, y);
+          }
+        }
+        
+        for (let i = 0; i < steps; i++) {
+          for (let j = 0; j < steps; j++) {
+            const idx = i * (steps + 1) + j;
+            indices.push(idx, idx + 1, idx + steps + 1);
+            indices.push(idx + 1, idx + steps + 2, idx + steps + 1);
+          }
+        }
+        
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+        geom.setIndex(indices);
+        geom.computeVertexNormals();
+        
+        const mat = new THREE.MeshPhongMaterial({
+          color: 0x00ff00,
+          transparent: true,
+          opacity: 0.4,
+          side: THREE.DoubleSide,
+          wireframe: false
+        });
+        
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.userData.isPlot = true;
+        scene.add(mesh);
+      }
+      
+      // Saddle surface contour projection onto Re-Im plane
+      if (showSaddleContours) {
+        // Draw contour lines at various heights
+        const contourLevels = 10;
+        const minHeight = -20;
+        const maxHeight = 20;
+        
+        for (let level = 0; level <= contourLevels; level++) {
+          const h = minHeight + (maxHeight - minHeight) * level / contourLevels;
+          
+          // For each contour height h, we want: ax² - az² + bx + c = h
+          // Rearranging: z² = (ax² + bx + c - h) / a
+          const resolution = 400;
+          
+          // Collect segments (handle disconnected branches)
+          const segments = [];
+          let currentSegment = [];
+          let lastValidX = null;
+          
+          // Sample along x-direction for positive z
+          for (let i = 0; i <= resolution; i++) {
+            const x = -10 + (20 * i / resolution);
+            
+            if (a !== 0) {
+              const zSquared = (a * x * x + b * x + c - h) / a;
+              
+              if (zSquared >= 0) {
+                const z = Math.sqrt(zSquared);
+                
+                if (z <= 10) {
+                  // Check if there was a gap since last valid point
+                  if (lastValidX !== null && Math.abs(x - lastValidX) > 0.15) {
+                    // Gap detected - save current segment and start new one
+                    if (currentSegment.length > 1) {
+                      segments.push([...currentSegment]);
+                    }
+                    currentSegment = [];
+                  }
+                  
+                  currentSegment.push(new THREE.Vector3(x, h, z));
+                  lastValidX = x;
+                }
+              }
+            }
+          }
+          // Save final segment
+          if (currentSegment.length > 1) {
+            segments.push([...currentSegment]);
+          }
+          
+          // Sample along x-direction for negative z
+          currentSegment = [];
+          lastValidX = null;
+          
+          for (let i = 0; i <= resolution; i++) {
+            const x = -10 + (20 * i / resolution);
+            
+            if (a !== 0) {
+              const zSquared = (a * x * x + b * x + c - h) / a;
+              
+              if (zSquared >= 0) {
+                const z = Math.sqrt(zSquared);
+                
+                if (z > 0.05 && z <= 10) { // Skip z≈0 to avoid duplication
+                  // Check if there was a gap since last valid point
+                  if (lastValidX !== null && Math.abs(x - lastValidX) > 0.15) {
+                    // Gap detected - save current segment and start new one
+                    if (currentSegment.length > 1) {
+                      segments.push([...currentSegment]);
+                    }
+                    currentSegment = [];
+                  }
+                  
+                  currentSegment.push(new THREE.Vector3(x, h, -z));
+                  lastValidX = x;
+                }
+              }
+            }
+          }
+          // Save final segment
+          if (currentSegment.length > 1) {
+            segments.push([...currentSegment]);
+          }
+          
+          // Use forest green for h=0 contours, gray for others
+          const isZeroContour = Math.abs(h) < 0.5;
+          const mat = new THREE.LineBasicMaterial({ 
+            color: isZeroContour ? 0x228B22 : 0x888888,
+            linewidth: isZeroContour ? 2 : 1,
+            opacity: isZeroContour ? 1.0 : 0.6,
+            transparent: true,
+            depthTest: true,
+            depthWrite: false
+          });
+          
+          // Draw all segments
+          segments.forEach(segment => {
+            if (segment.length > 1) {
+              const geom = new THREE.BufferGeometry().setFromPoints(segment);
+              const line = new THREE.Line(geom, mat);
+              line.userData.isPlot = true;
+              line.renderOrder = 999;
+              scene.add(line);
+            }
+          });
+        }
+      }
+      
+      // Roots
+      const discriminant = b * b - 4 * a * c;
+      
+      if (discriminant >= 0) {
+        const root1 = (-b + Math.sqrt(discriminant)) / (2 * a);
+        const root2 = (-b - Math.sqrt(discriminant)) / (2 * a);
+        
+        const geom = new THREE.SphereGeometry(0.15, 16, 16);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+        
+        const sphere1 = new THREE.Mesh(geom, mat);
+        sphere1.position.set(root1, 0, 0);
+        sphere1.userData.isPlot = true;
+        scene.add(sphere1);
+        
+        const sphere2 = new THREE.Mesh(geom, mat);
+        sphere2.position.set(root2, 0, 0);
+        sphere2.userData.isPlot = true;
+        scene.add(sphere2);
+        
+        document.getElementById('roots-info').textContent = 
+          `Real roots: ${root1.toFixed(2)}, ${root2.toFixed(2)}`;
+      } else {
+        const imagPart = Math.sqrt(-discriminant) / (2 * a);
+        const realPart = -b / (2 * a);
+        
+        const geom = new THREE.SphereGeometry(0.15, 16, 16);
+        const mat = new THREE.MeshBasicMaterial({ color: 0x0000ff });
+        
+        const sphere1 = new THREE.Mesh(geom, mat);
+        sphere1.position.set(realPart, 0, imagPart);
+        sphere1.userData.isPlot = true;
+        scene.add(sphere1);
+        
+        const sphere2 = new THREE.Mesh(geom, mat);
+        sphere2.position.set(realPart, 0, -imagPart);
+        sphere2.userData.isPlot = true;
+        scene.add(sphere2);
+        
+        document.getElementById('roots-info').textContent = 
+          `Complex roots: ${realPart.toFixed(2)} ± ${imagPart.toFixed(2)}i`;
+      }
+    }
+    
+    function setView(view) {
+      switch(view) {
+        case 'isometric':
+          targetRotation = { x: 0.3, y: 0.8 };
+          break;
+        case 'top':
+          targetRotation = { x: Math.PI / 2, y: 0 };
+          break;
+        case 'side':
+          targetRotation = { x: 0, y: Math.PI / 2 };
+          break;
+        case 'front':
+          targetRotation = { x: 0, y: 0 };
+          break;
+      }
+    }
+    
+    // Event listeners
+    document.getElementById('a-slider').addEventListener('input', function(e) {
+      a = parseFloat(e.target.value);
+      document.getElementById('a-value').textContent = a.toFixed(1);
+      updatePlot();
+    });
+    
+    document.getElementById('b-slider').addEventListener('input', function(e) {
+      b = parseFloat(e.target.value);
+      document.getElementById('b-value').textContent = b.toFixed(1);
+      updatePlot();
+    });
+    
+    document.getElementById('c-slider').addEventListener('input', function(e) {
+      c = parseFloat(e.target.value);
+      document.getElementById('c-value').textContent = c.toFixed(1);
+      updatePlot();
+    });
+    
+    document.getElementById('show-real-curve').addEventListener('change', function(e) {
+      showRealCurve = e.target.checked;
+      updatePlot();
+    });
+    
+    document.getElementById('show-imag-curve').addEventListener('change', function(e) {
+      showImagCurve = e.target.checked;
+      updatePlot();
+    });
+    
+    document.getElementById('show-real-surface').addEventListener('change', function(e) {
+      showRealSurface = e.target.checked;
+      updatePlot();
+    });
+    
+    document.getElementById('show-imag-surface').addEventListener('change', function(e) {
+      showImagSurface = e.target.checked;
+      updatePlot();
+    });
+    
+    document.getElementById('show-saddle-surface').addEventListener('change', function(e) {
+      showSaddleSurface = e.target.checked;
+      updatePlot();
+    });
+    
+    document.getElementById('show-saddle-contours').addEventListener('change', function(e) {
+      showSaddleContours = e.target.checked;
+      updatePlot();
+    });
+    
+    document.getElementById('orthographic-toggle').addEventListener('change', function(e) {
+      useOrthographic = e.target.checked;
+    });
+    
+    document.getElementById('show-horizontal-grid').addEventListener('change', function(e) {
+      showHorizontalGrid = e.target.checked;
+      if (gridHelper) gridHelper.visible = showHorizontalGrid;
+    });
+    
+    document.getElementById('show-vertical-grid-xy').addEventListener('change', function(e) {
+      showVerticalGridXY = e.target.checked;
+      if (verticalGridXY) verticalGridXY.visible = showVerticalGridXY;
+    });
+    
+    document.getElementById('show-vertical-grid-yz').addEventListener('change', function(e) {
+      showVerticalGridYZ = e.target.checked;
+      if (verticalGridYZ) verticalGridYZ.visible = showVerticalGridYZ;
+    });
+    
+    // Initialize on load
+    window.addEventListener('load', init);
+  </script>
+</body>
+</html>
